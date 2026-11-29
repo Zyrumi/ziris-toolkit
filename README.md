@@ -106,10 +106,9 @@ Small helpers for World of Warcraft: Forever in one addon. Each part can be swit
 - On Forever the game hides other players' mana from addons. Then the game draws the warning itself, one line per healer that only shows when they are under 20%, and the addon never learns the number.
 - `/zt healers` shows what it sees right now: whether you count as a tank and each person's role, plus each healer's mana on screen for a few seconds.
 
-**Mana break call-out.** When you start drinking in a group, one line goes to group chat so everyone waits before the next pull. With "Funny lines" on it picks a random one, like "My mana went on holiday. Drinking."; with it off it just says "Drinking".
+**Mana break call-out.** When you start drinking in a dungeon, one short line goes to group chat so everyone waits. With "Funny lines" on it picks a random one, like "Out of mana" or "Mana took a vacation"; with it off it just says "Drinking".
 
-- Some lines fit only one role: tanks (tank role, form or stance, or Righteous Fury) can say "Drinking. Pull now and you tank it yourself.", healers (healer group role) "Drinking. Pull now and you heal yourself.".
-
+- Dungeons only: out in the world and in raids it stays quiet.
 - Once per drink: sitting back down within 30 seconds says nothing again.
 - Only characters with mana, and never in a fight (the game doesn't allow drinking then anyway).
 - `/zt manabreak` shows whether it's on, which chat it would use and a line it could say.

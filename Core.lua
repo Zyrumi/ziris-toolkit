@@ -17,7 +17,7 @@
 --   Buff reminders  (Buffs.lua)
 --   Flight timer    (Flights.lua)
 --   Threat          (Threat.lua)
---   Mana break      (ManaBreak.lua, says in group chat when you drink)
+--   Mana break      (ManaBreak.lua, says in group chat when you drink in a dungeon)
 --   Photo mode      (Photo.lua, more hidden with the game's Toggle UI key)
 --   AFK screen      (AfkScreen.lua, uses photo mode's hiding)
 --   Minimap button  (MinimapButton.lua, opens these settings)
@@ -743,19 +743,19 @@ local function BuildMainPage()
 
     -- Mana break
     Check(page, "Mana break call-out",
-        "When you start drinking in a group, one line in group chat so everyone waits before the next pull.",
+        "When you start drinking in a dungeon, one short line in group chat so everyone waits.",
         x, y,
         function() return root.ModuleOn("manaBreak") end,
         function(v) root.SetModule("manaBreak", v) end)
     y = y - 26
     Check(page, "Funny lines",
-        "A random funny line each time. Off: just \"Drinking\".",
+        "A random line like \"Out of mana\" or \"Mana took a vacation\". Off: just \"Drinking\".",
         x + 30, y,
         function() return root.db.manaBreak.funny end,
         function(v) root.db.manaBreak.funny = v end,
         function() return root.ModuleOn("manaBreak") end)
     y = y - 26
-    Note(page, "Says it once per drink, and not again if you sit back down within 30 seconds. /zt manabreak shows a line it could say.", x + 30, y)
+    Note(page, "Dungeons only. Once per drink, and not again if you sit back down within 30 seconds. /zt manabreak shows a line it could say.", x + 30, y)
     y = y - 34
 
     -- Disconnects
