@@ -1,7 +1,7 @@
 -- Ziri's Toolkit: mana break call-out
 -- When you start drinking in a dungeon group, one short line in group chat
 -- so the others know to wait: "Drinking", or a line like "Out of mana"
--- picked at random.
+-- picked at random. Only under 40% mana: a quick top-up says nothing.
 --
 -- Drinking is the game's "Drink" spell (any water, conjured or bought). It
 -- can't be used in combat, so this never speaks during a fight. Sitting back
@@ -16,6 +16,7 @@ local IsSecret = root.IsSecret
 
 local MANA = 0 -- Enum.PowerType.Mana
 local QUIET = 30 -- seconds after a call-out before the next one
+local LOW = 0.40 -- only a real refill counts: drinking under 40% mana
 
 -- Spell names of drinking (English client).
 local DRINK_NAMES = {
@@ -37,6 +38,9 @@ ManaBreak.LINES = {
     "Thirsty",
     "Need a drink",
     "Water break",
+    "Tea time",
+    "Juice break",
+    "One sec, drinking",
 }
 
 local lastSaid = -math.huge
@@ -82,6 +86,15 @@ local function UsesMana()
     local max = Get(UnitPowerMax, "player", MANA)
     -- Hidden (secret) counts as "yes": only mana users drink anyway.
     return max == nil or max > 0
+end
+
+-- Your mana as 0-1, or nil when the game hides it from addons.
+function ManaBreak.ManaShare()
+    local cur, max = Get(UnitPower, "player", MANA), Get(UnitPowerMax, "player", MANA)
+    if type(cur) == "number" and type(max) == "number" and max > 0 then
+        return cur / max
+    end
+    return nil
 end
 
 -- True inside a dungeon (not raids, not out in the world).
@@ -149,6 +162,11 @@ function ManaBreak.OnDrink()
     if not channel or not UsesMana() then
         return
     end
+    -- A quick sip at high mana is nobody's business. Hidden mana: say it.
+    local share = ManaBreak.ManaShare()
+    if share and share >= LOW then
+        return
+    end
     if Locked() then
         if not warnedLocked then
             warnedLocked = true
@@ -173,6 +191,14 @@ function ManaBreak.Report()
     end
     if not UsesMana() then
         root.Print("  this character has no mana, so it never says anything")
+    else
+        local share = ManaBreak.ManaShare()
+        if share then
+            root.Print(("  your mana: %d%%, it speaks when you drink under %d%%"):format(
+                math.floor(share * 100), math.floor(LOW * 100 + 0.5)))
+        else
+            root.Print("  the game hides your mana from addons right now, so it speaks on every drink")
+        end
     end
     root.Print("  a line it could say: " .. ManaBreak.PickLine())
 end

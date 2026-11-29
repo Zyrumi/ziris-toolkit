@@ -743,7 +743,7 @@ local function BuildMainPage()
 
     -- Mana break
     Check(page, "Mana break call-out",
-        "When you start drinking in a dungeon, one short line in group chat so everyone waits.",
+        "When you start drinking under 40% mana in a dungeon, one short line in group chat so everyone waits.",
         x, y,
         function() return root.ModuleOn("manaBreak") end,
         function(v) root.SetModule("manaBreak", v) end)
@@ -755,7 +755,7 @@ local function BuildMainPage()
         function(v) root.db.manaBreak.funny = v end,
         function() return root.ModuleOn("manaBreak") end)
     y = y - 26
-    Note(page, "Dungeons only. Once per drink, and not again if you sit back down within 30 seconds. /zt manabreak shows a line it could say.", x + 30, y)
+    Note(page, "Dungeons only, and only under 40% mana. Once per drink, and not again if you sit back down within 30 seconds. /zt manabreak shows a line it could say.", x + 30, y)
     y = y - 34
 
     -- Disconnects

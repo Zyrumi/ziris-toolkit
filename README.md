@@ -109,9 +109,10 @@ Small helpers for World of Warcraft: Forever in one addon. Each part can be swit
 **Mana break call-out.** When you start drinking in a dungeon, one short line goes to group chat so everyone waits. With "Funny lines" on it picks a random one, like "Out of mana" or "Mana took a vacation"; with it off it just says "Drinking".
 
 - Dungeons only: out in the world and in raids it stays quiet.
+- Only under 40% mana, so a quick top-up says nothing. When the game hides your mana from addons, it speaks on every drink.
 - Once per drink: sitting back down within 30 seconds says nothing again.
 - Only characters with mana, and never in a fight (the game doesn't allow drinking then anyway).
-- `/zt manabreak` shows whether it's on, which chat it would use and a line it could say.
+- `/zt manabreak` shows whether it's on, which chat it would use, your mana as the addon sees it and a line it could say.
 
 **Disconnect tracker.** In a group, chat says when someone disconnects ("Misty disconnected.") and when they are back ("Misty is back (gone 2:14)."). While anyone is offline, a line at the top of the screen counts up: "Misty disconnected 1:23 ago".
 
