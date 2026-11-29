@@ -26,8 +26,8 @@ local DRINK_NAMES = {
 
 ManaBreak.PLAIN = "Drinking"
 
+-- Lines anyone can say.
 ManaBreak.LINES = {
-    "Drinking. Pull now and you tank it yourself.",
     "Mana break. Sit tight, heroes.",
     "Drinking. My mana bar is more of a rumour right now.",
     "Out of juice. Drinking.",
@@ -42,11 +42,29 @@ ManaBreak.LINES = {
     "My mana went on holiday. Drinking.",
     "Drinking. Patience is a virtue, and also a requirement.",
     "Glug glug. Drinking.",
-    "Drinking. The tank may now stand around looking heroic.",
     "Mana is a finite resource. Drinking.",
     "Refilling the blue bar. Drinking.",
     "Drinking. Next pull in about 20 seconds.",
     "Drinking. Anyone who pulls buys the next round.",
+}
+
+-- Only when you are the tank (tank role, form or stance, or Righteous Fury).
+ManaBreak.TANK_LINES = {
+    "Drinking. Pull now and you tank it yourself.",
+    "Tank is drinking. Nobody touches anything.",
+    "Drinking. The mobs can wait, they're not going anywhere.",
+}
+
+-- Only with the healer group role.
+ManaBreak.HEALER_LINES = {
+    "Drinking. Pull now and you heal yourself.",
+    "Healer is drinking. Pull now and pray.",
+    "Drinking. Your health bars are safe in my hands in a moment.",
+}
+
+-- Anyone but the tank.
+ManaBreak.NOT_TANK_LINES = {
+    "Drinking. The tank may now stand around looking heroic.",
 }
 
 local lastSaid = -math.huge
@@ -94,12 +112,46 @@ local function UsesMana()
     return max == nil or max > 0
 end
 
+local function IsTank()
+    local threat = root.Threat
+    if threat and threat.IsTank then
+        local ok, yes = pcall(threat.IsTank)
+        return ok and yes == true
+    end
+    return false
+end
+
+local function IsHealer()
+    return Get(UnitGroupRolesAssigned, "player") == "HEALER"
+end
+
+-- The funny lines that fit you right now.
+function ManaBreak.Lines()
+    local list = {}
+    local function Add(t)
+        for _, line in ipairs(t) do
+            list[#list + 1] = line
+        end
+    end
+    local tank = IsTank()
+    Add(ManaBreak.LINES)
+    if tank then
+        Add(ManaBreak.TANK_LINES)
+    else
+        Add(ManaBreak.NOT_TANK_LINES)
+    end
+    if IsHealer() then
+        Add(ManaBreak.HEALER_LINES)
+    end
+    return list
+end
+
 -- A line to say: plain, or a random funny one (never the same twice in a row).
 function ManaBreak.PickLine()
     if not Settings().funny then
         return ManaBreak.PLAIN
     end
-    local lines = ManaBreak.LINES
+    local lines = ManaBreak.Lines()
     local line
     for _ = 1, 5 do
         line = lines[math.random(#lines)]
