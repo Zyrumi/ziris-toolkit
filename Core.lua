@@ -17,6 +17,7 @@
 --   Buff reminders  (Buffs.lua)
 --   Flight timer    (Flights.lua)
 --   Threat          (Threat.lua)
+--   Mana break      (ManaBreak.lua, says in group chat when you drink)
 --   Photo mode      (Photo.lua, more hidden with the game's Toggle UI key)
 --   AFK screen      (AfkScreen.lua, uses photo mode's hiding)
 --   Minimap button  (MinimapButton.lua, opens these settings)
@@ -44,8 +45,12 @@ local DEFAULTS = {
         threat = true,
         disconnects = true,
         healerMana = true,
+        manaBreak = true,
         photo = true,
         afk = true,
+    },
+    manaBreak = {
+        funny = true,
     },
 }
 
@@ -736,6 +741,23 @@ local function BuildMainPage()
     PartNote(page, "healerMana", "Only people with the healer group role count. Tanking means a tank role, form or stance, or Righteous Fury. /zt healers shows what it sees.", x + 30, y)
     y = y - 34
 
+    -- Mana break
+    Check(page, "Mana break call-out",
+        "When you start drinking in a group, one line in group chat so everyone waits before the next pull.",
+        x, y,
+        function() return root.ModuleOn("manaBreak") end,
+        function(v) root.SetModule("manaBreak", v) end)
+    y = y - 26
+    Check(page, "Funny lines",
+        "A random funny line each time. Off: just \"Drinking\".",
+        x + 30, y,
+        function() return root.db.manaBreak.funny end,
+        function(v) root.db.manaBreak.funny = v end,
+        function() return root.ModuleOn("manaBreak") end)
+    y = y - 26
+    Note(page, "Says it once per drink, and not again if you sit back down within 30 seconds. /zt manabreak shows a line it could say.", x + 30, y)
+    y = y - 34
+
     -- Disconnects
     Check(page, "Disconnect tracker",
         "In a group: chat says when someone disconnects and when they are back, and a line at the top of the screen counts how long they have been gone.",
@@ -902,6 +924,10 @@ SlashCmdList.ZIRISTOOLKIT = function(input)
     end
     if cmd == "photo" and root.Photo then
         root.Photo.Report()
+        return
+    end
+    if (cmd == "manabreak" or cmd == "drink") and root.ManaBreak then
+        root.ManaBreak.Report()
         return
     end
     if cmd == "rested" and root.Rested then

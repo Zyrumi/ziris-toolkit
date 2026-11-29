@@ -106,6 +106,12 @@ Small helpers for World of Warcraft: Forever in one addon. Each part can be swit
 - On Forever the game hides other players' mana from addons. Then the game draws the warning itself, one line per healer that only shows when they are under 20%, and the addon never learns the number.
 - `/zt healers` shows what it sees right now: whether you count as a tank and each person's role, plus each healer's mana on screen for a few seconds.
 
+**Mana break call-out.** When you start drinking in a group, one line goes to group chat so everyone waits before the next pull. With "Funny lines" on it picks a random one, like "Drinking. Pull now and you tank it yourself."; with it off it just says "Drinking".
+
+- Once per drink: sitting back down within 30 seconds says nothing again.
+- Only characters with mana, and never in a fight (the game doesn't allow drinking then anyway).
+- `/zt manabreak` shows whether it's on, which chat it would use and a line it could say.
+
 **Disconnect tracker.** In a group, chat says when someone disconnects ("Misty disconnected.") and when they are back ("Misty is back (gone 2:14)."). While anyone is offline, a line at the top of the screen counts up: "Misty disconnected 1:23 ago".
 
 - Someone who was already offline when you joined the group or reloaded shows as "offline" without a time: the game doesn't say since when.
