@@ -227,6 +227,17 @@ function Boats.Lines()
             -- The tram has only DockWatch's built-in timetable until someone
             -- rides it, and comes every minute or so: its guess is shown.
             local tram = type(route) == "table" and route.vehicle == "tram"
+            -- Two trams share the line, and DockWatch's arrival can belong to
+            -- the other one. The tram that leaves next pulls in one platform
+            -- wait before it leaves.
+            if tram then
+                arrives = nil
+                local wait = tonumber(direction.wait)
+                if leaves and wait and leaves - wait > 0 then
+                    arrives = leaves - wait
+                    arr = { approximate = dep.approximate }
+                end
+            end
             local outdated = not tram
                 and ((leaves and Outdated(dep, restart)) or (arrives and Outdated(arr, restart)))
             local track = leaves and type(dep.laneName) == "string" and (" (" .. dep.laneName .. ")") or ""
