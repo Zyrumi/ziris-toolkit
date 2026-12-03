@@ -468,8 +468,7 @@ function Buffs.Needed()
     local out = {}
     for _, g in ipairs(MyGroups()) do
         local st = GroupState(g, book, buffs, track, c)
-        if GroupOn(g, c) and (st.state == "missing" or st.state == "soon")
-            and (not g.onlyWhen or g.onlyWhen()) then
+        if GroupOn(g, c) and (st.state == "missing" or st.state == "soon") then
             out[#out + 1] = { group = g, st = st }
         end
     end
@@ -617,10 +616,9 @@ local function Layout()
         -- This runs every second: only set the button up again when what
         -- it casts changed. The countdown under it is all that ticks.
         local sig = item.group.key .. "|" .. tostring(st.cast) .. "|" .. (st.track and "track" or "cast")
-            .. "|" .. (st.unit or "player")
         if b.sig ~= sig then
             b.sig = sig
-            b:SetAttribute("unit", st.unit or "player")
+            b:SetAttribute("unit", "player")
             if st.track then
                 b:SetAttribute("type1", nil) -- PostClick switches it on
                 b:SetAttribute("spell1", nil)
@@ -734,8 +732,6 @@ function Buffs.Report()
             text = "not learned yet"
         elseif not GroupOn(g, c) then
             text = "switched off"
-        elseif g.onlyWhen and not g.onlyWhen() then
-            text = "not needed right now"
         elseif st.state == "unknown" then
             text = "can't tell right now"
         elseif st.state == "missing" then

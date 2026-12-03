@@ -793,11 +793,10 @@ function AfkScreen.Layout()
         -- Right: date and time (bottom line), away timer or where you are above.
         card.clock:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -rightIn, low)
         card.dateText:SetPoint("RIGHT", card.clock, "LEFT", -8, 0)
+        card.big:SetPoint("BOTTOMRIGHT", card.clock, "TOPRIGHT", 0, 4)
         if hasTimer then
-            card.big:SetPoint("BOTTOMRIGHT", card.clock, "TOPRIGHT", 0, 4)
             card.caption:SetPoint("BOTTOMRIGHT", card.big, "TOPRIGHT", 0, 2)
         else
-            card.big:SetPoint("BOTTOMRIGHT", card.clock, "TOPRIGHT", 0, 4)
             card.caption:SetPoint("BOTTOMRIGHT", card.clock, "TOPRIGHT", 0, 4)
         end
     else

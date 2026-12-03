@@ -12,11 +12,9 @@ local ns = root.LH
 local refreshers = {} -- functions that pull current values into the widgets
 
 local function RefreshAll()
+    -- pcall: one broken widget should not stop the others from updating
     for _, fn in ipairs(refreshers) do
-        local ok = pcall(fn)
-        if not ok then
-            -- one broken widget should not stop the others from updating
-        end
+        pcall(fn)
     end
 end
 ns.RefreshOptions = function()
@@ -279,10 +277,7 @@ function ns.BuildOptions()
             if db.enabled then ns.ApplyCVars() end
         end, " yd")
     y = y - 44
-    local rangeNote = Note(panel, "", L + 4, y)
-    refreshers[#refreshers + 1] = function()
-        rangeNote:SetText("The game stops picking things at about 15 yards, whatever is set here.")
-    end
+    Note(panel, "The game stops picking things at about 15 yards, whatever is set here.", L + 4, y)
     y = y - 22
 
     local ignoreNote = Note(panel, "", L + 4, y)

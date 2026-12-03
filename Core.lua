@@ -884,54 +884,22 @@ end)
 
 SLASH_ZIRISTOOLKIT1 = "/zt"
 SLASH_ZIRISTOOLKIT2 = "/toolkit"
+-- /zt <word>: that part's report in chat. Anything else opens the settings.
+local REPORTS = {
+    friends = "Friends", lfg = "LfgWhere", instances = "Instances", buffs = "Buffs",
+    boats = "Boats", flights = "Flights", healers = "HealerMana", afk = "AfkScreen",
+    photo = "Photo", manabreak = "ManaBreak", drink = "ManaBreak", rested = "Rested",
+}
+
 SlashCmdList.ZIRISTOOLKIT = function(input)
     local cmd = strtrim(input or ""):lower()
-    if cmd == "friends" and root.Friends then
-        root.Friends.Report()
-        return
-    end
-    if cmd == "lfg" and root.LfgWhere then
-        root.LfgWhere.Report()
-        return
-    end
-    if cmd == "instances" and root.Instances then
-        root.Instances.Report()
-        return
-    end
-    if cmd == "buffs" and root.Buffs then
-        root.Buffs.Report()
-        return
-    end
-    if cmd == "boats" and root.Boats then
-        root.Boats.Report()
-        return
-    end
-    if cmd == "flights" and root.Flights then
-        root.Flights.Report()
+    local part = REPORTS[cmd] and root[REPORTS[cmd]]
+    if part then
+        part.Report()
         return
     end
     if cmd == "thanks" and root.ThanksReport then
         root.ThanksReport()
-        return
-    end
-    if cmd == "healers" and root.HealerMana then
-        root.HealerMana.Report()
-        return
-    end
-    if cmd == "afk" and root.AfkScreen then
-        root.AfkScreen.Report()
-        return
-    end
-    if cmd == "photo" and root.Photo then
-        root.Photo.Report()
-        return
-    end
-    if (cmd == "manabreak" or cmd == "drink") and root.ManaBreak then
-        root.ManaBreak.Report()
-        return
-    end
-    if cmd == "rested" and root.Rested then
-        root.Rested.Report()
         return
     end
     if not root.OpenOptions() then

@@ -227,27 +227,6 @@ end
 -- Professions
 -------------------------------------------------------------------------------
 
--- True when the character has the profession with this skill line ID.
-local function KnowsSkill(skillLine)
-    if not skillLine or not GetProfessions or not GetProfessionInfo then
-        return true -- cannot tell, so do not hide anything
-    end
-    local ok, result = pcall(function()
-        local p1, p2 = GetProfessions()
-        for _, index in ipairs({ p1 or 0, p2 or 0 }) do
-            if index ~= 0 then
-                local line = select(7, GetProfessionInfo(index))
-                if line == skillLine then
-                    return true
-                end
-            end
-        end
-        return false
-    end)
-    return not ok or result
-end
-ns.KnowsSkill = KnowsSkill
-
 -- The character's current skill in a profession: a number, false when the
 -- profession is not learned, or nil when the game cannot tell us.
 local function SkillRank(skillLine)
@@ -272,6 +251,13 @@ local function SkillRank(skillLine)
     return nil
 end
 ns.SkillRank = SkillRank
+
+-- True when the character has the profession with this skill line ID (also
+-- when the game cannot tell, so nothing is hidden by mistake).
+local function KnowsSkill(skillLine)
+    return SkillRank(skillLine) ~= false
+end
+ns.KnowsSkill = KnowsSkill
 
 -- Skill needed to gather classic nodes (English names). Used to tell "skill
 -- too low" apart from "too far away", which look the same to addons.
@@ -822,7 +808,6 @@ end
 -- The game draws its interact icon (pickaxe, flower...) on the object's name
 -- plate. We keep the game setting on (the plate, which the glints hang on,
 -- depends on it) and just make that icon invisible when the player wants.
-local hiddenIcon
 local function FindIconFrame(plate)
     local uf = type(plate) == "table" and plate.UnitFrame
     for _, f in ipairs({
@@ -1164,7 +1149,7 @@ local function TargetState(category, name, unable, inRange)
     return "far"
 end
 ns.TargetState = TargetState
-ns.Sanitize = function() Sanitize() end
+ns.Sanitize = Sanitize
 
 -- Objects already announced: coming back to the same one within 5 minutes
 -- (for example between loots on one vein) does not pop the banner again.
@@ -1741,35 +1726,33 @@ end
 
 -- /lh what: everything we know about the current target, for bug reports.
 function ns.ShowWhat()
-    do
-        local guid = UnitGUID("softinteract")
-        if not guid then
-            Print("nothing nearby the game would interact with")
-            return
-        end
-        local function Show(v)
-            if IsSecret(v) then
-                return "hidden"
-            end
-            return tostring(v)
-        end
-        local category, unable, cursorKey = Classify(guid)
-        local state, detail = "?", nil
-        if category then
-            local n = UnitName("softinteract")
-            state, detail = TargetState(category, (not IsSecret(n)) and n or nil, unable)
-        end
-        local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("softinteract")
-        local spot = PlayerSpot()
-        Print(string.format("id: %s | position: %s",
-            IsSecret(guid) and "hidden" or tostring(guid), spot and "known" or "unknown"))
-        Print(string.format("name: %s | type: %s | cursor: %s | category: %s%s | range: %s | game icon: %s",
-            Show(UnitName("softinteract")),
-            IsSecret(guid) and "hidden" or tostring((strsplit("-", guid))),
-            tostring(cursorKey),
-            tostring(category),
-            " | " .. state .. (detail and (" (" .. detail .. ")") or ""),
-            tostring(ns.GameRange()),
-            (plate and FindIconFrame(plate)) and "found" or "not found"))
+    local guid = UnitGUID("softinteract")
+    if not guid then
+        Print("nothing nearby the game would interact with")
+        return
     end
+    local function Show(v)
+        if IsSecret(v) then
+            return "hidden"
+        end
+        return tostring(v)
+    end
+    local category, unable, cursorKey = Classify(guid)
+    local state, detail = "?", nil
+    if category then
+        local n = UnitName("softinteract")
+        state, detail = TargetState(category, (not IsSecret(n)) and n or nil, unable)
+    end
+    local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit("softinteract")
+    local spot = PlayerSpot()
+    Print(string.format("id: %s | position: %s",
+        IsSecret(guid) and "hidden" or tostring(guid), spot and "known" or "unknown"))
+    Print(string.format("name: %s | type: %s | cursor: %s | category: %s%s | range: %s | game icon: %s",
+        Show(UnitName("softinteract")),
+        IsSecret(guid) and "hidden" or tostring((strsplit("-", guid))),
+        tostring(cursorKey),
+        tostring(category),
+        " | " .. state .. (detail and (" (" .. detail .. ")") or ""),
+        tostring(ns.GameRange()),
+        (plate and FindIconFrame(plate)) and "found" or "not found"))
 end
