@@ -275,20 +275,29 @@ function Boats.Lines()
             end
             local to = docks[direction.to]
             rows[#rows + 1] = { text = text, leaves = leaves, stable = route.stable,
-                from = dock.position, to = to and to.position }
+                period = tonumber(direction.period), from = dock.position, to = to and to.position }
         end
     end
     -- DockWatch can also learn a second route for a built-in one (someone
-    -- got off further along the shore): same dock, same boat, same moment,
-    -- same continent. Only the built-in one is shown.
+    -- got off further along the shore), sometimes with half the real loop
+    -- time, so every other departure it shows is a boat that isn't there.
+    -- Same dock, same continent, and its departures land on the built-in
+    -- boat's: the same boat, and only the built-in route is shown.
     for _, row in ipairs(rows) do
         local duplicate = false
         if not row.stable and row.leaves then
             for _, other in ipairs(rows) do
-                if other.stable and other.leaves and math.abs(other.leaves - row.leaves) <= SAME_BOAT
+                if other.stable and other.leaves
                     and SamePlace(row.from, other.from, DOCK_SPOT)
                     and SamePlace(row.to, other.to, nil) then
-                    duplicate = true
+                    local gap = math.abs(other.leaves - row.leaves)
+                    if row.period and row.period > SAME_BOAT * 2 then
+                        gap = gap % row.period
+                        gap = math.min(gap, row.period - gap)
+                    end
+                    if gap <= SAME_BOAT then
+                        duplicate = true
+                    end
                 end
             end
         end
