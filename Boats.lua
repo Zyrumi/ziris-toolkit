@@ -21,6 +21,8 @@ local MAX_LINES = 4
 -- boat stops; a whole harbor (Stormwind's, say) is bigger than that.
 local NEAR = 300 -- yards
 local WEEK = 7 * 24 * 60 * 60
+local SAME_BOAT = 15 -- seconds: departures this close are the same boat
+local DOCK_SPOT = 60 -- yards: positions this close are the same dock
 
 local frame, lines
 local ticker
@@ -110,6 +112,20 @@ local function Outdated(info, restart)
         return false
     end
     return type(info.confirmedAt) ~= "number" or info.confirmedAt < restart
+end
+
+-- Two dock positions on the same map, and (with `within`) that close.
+local function SamePlace(a, b, within)
+    if type(a) ~= "table" or type(b) ~= "table" or a.instanceId ~= b.instanceId then
+        return false
+    end
+    if not within then
+        return true
+    end
+    if not (a.x and a.y and b.x and b.y) then
+        return false
+    end
+    return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2) <= within
 end
 
 -- The tram runs in its own map, so in the cities only the area with its
@@ -206,6 +222,7 @@ function Boats.Lines()
     end
     local docks = DocksById(api)
     local restart = LastRestart(api)
+    local rows = {}
     for _, near in ipairs(NearbyDocks(api, docks, context)) do
         local endpointId = near.id
         local dock = docks[endpointId]
@@ -213,12 +230,14 @@ function Boats.Lines()
         local direction
         if type(route) == "table" and type(route.directions) == "table" then
             for _, dir in ipairs(route.directions) do
-                if dir.from == endpointId then
+                -- (not a leg the boat never sails, like Southshore to
+                -- Menethil on the Auberdine circuit)
+                if dir.from == endpointId and dir.departs ~= false then
                     direction = dir
                 end
             end
         end
-        if direction and #out < MAX_LINES then
+        if direction then
             local name = ("%s to %s"):format(Vehicle(route), DockName(docks, direction.to))
             local dep = Ask(api, "GetNextDeparture", direction.id)
             local arr = Ask(api, "GetNextArrival", endpointId)
@@ -241,18 +260,40 @@ function Boats.Lines()
             local outdated = not tram
                 and ((leaves and Outdated(dep, restart)) or (arrives and Outdated(arr, restart)))
             local track = leaves and type(dep.laneName) == "string" and (" (" .. dep.laneName .. ")") or ""
+            local text
             if outdated then
-                out[#out + 1] = ("%s: not seen since the server restart, time unknown"):format(name)
+                text = ("%s: not seen since the server restart, time unknown"):format(name)
             elseif arrives and leaves then
-                out[#out + 1] = ("%s: arrives in %s, leaves in %s%s"):format(name,
+                text = ("%s: arrives in %s, leaves in %s%s"):format(name,
                     When(arrives, arr.approximate), When(leaves, dep.approximate), track)
             elseif leaves then
-                out[#out + 1] = ("%s leaves in %s%s"):format(name, When(leaves, dep.approximate), track)
+                text = ("%s leaves in %s%s"):format(name, When(leaves, dep.approximate), track)
             elseif arrives then
-                out[#out + 1] = ("%s arrives in %s"):format(name, When(arrives, arr.approximate))
+                text = ("%s arrives in %s"):format(name, When(arrives, arr.approximate))
             else
-                out[#out + 1] = ("%s: time not known yet"):format(name)
+                text = ("%s: time not known yet"):format(name)
             end
+            local to = docks[direction.to]
+            rows[#rows + 1] = { text = text, leaves = leaves, stable = route.stable,
+                from = dock.position, to = to and to.position }
+        end
+    end
+    -- DockWatch can also learn a second route for a built-in one (someone
+    -- got off further along the shore): same dock, same boat, same moment,
+    -- same continent. Only the built-in one is shown.
+    for _, row in ipairs(rows) do
+        local duplicate = false
+        if not row.stable and row.leaves then
+            for _, other in ipairs(rows) do
+                if other.stable and other.leaves and math.abs(other.leaves - row.leaves) <= SAME_BOAT
+                    and SamePlace(row.from, other.from, DOCK_SPOT)
+                    and SamePlace(row.to, other.to, nil) then
+                    duplicate = true
+                end
+            end
+        end
+        if not duplicate and #out < MAX_LINES then
+            out[#out + 1] = row.text
         end
     end
     return out
