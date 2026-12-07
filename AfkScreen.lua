@@ -110,10 +110,13 @@ AfkScreen.FACE_ANGLE = 0.6
 -- y:      up from standing on the bar, % of the screen height
 -- z:      which way the character faces, degrees (0 = at you)
 -- height: character size in interface pixels
+-- random: each time the bars come up, use a saved template picked at random
 AfkScreen.DEFAULTS = {
     layout = "one", circle = true, show = true, x = 92, y = 0, z = 325, height = 430, anim = "wave",
-    center = "logo", crest = true,
+    center = "logo", crest = true, random = false,
 }
+-- Settings a template doesn't hold (everything else in DEFAULTS it does).
+AfkScreen.NOT_IN_TEMPLATE = { random = true }
 -- Older settings, moved over to the ones above once.
 AfkScreen.LEGACY = { "side", "size", "facing" }
 
@@ -182,7 +185,14 @@ local function DB()
 end
 AfkScreen.DB = DB
 
+-- A saved template's settings shown in place of your own (a random pick),
+-- while the bars are up; nil the rest of the time.
+local override
+
 local function Opt(key)
+    if override and override[key] ~= nil then
+        return override[key]
+    end
     if root.db then
         local v = DB()[key]
         if v ~= nil then
@@ -190,6 +200,161 @@ local function Opt(key)
         end
     end
     return AfkScreen.DEFAULTS[key]
+end
+
+-------------------------------------------------------------------------------
+-- Templates: saved sets of the look, for all your characters
+-- (ZirisToolkitDB.afkTemplates, a list of { name, settings }). The one last
+-- loaded or saved is ZirisToolkitDB.afkPicked (its name).
+-------------------------------------------------------------------------------
+
+function AfkScreen.Templates()
+    local db = root.db
+    if type(db.afkTemplates) ~= "table" then
+        db.afkTemplates = {}
+    end
+    return db.afkTemplates
+end
+
+local function FindTemplate(name)
+    for _, t in ipairs(AfkScreen.Templates()) do
+        if t.name == name then
+            return t
+        end
+    end
+    return nil
+end
+
+-- The template last loaded or saved, or nil.
+function AfkScreen.Picked()
+    local name = root.db and root.db.afkPicked
+    return name and FindTemplate(name) or nil
+end
+
+-- A template's value for key (the default for settings it doesn't have).
+local function TemplateValue(t, key)
+    local v = t.settings and t.settings[key]
+    if v == nil then
+        return AfkScreen.DEFAULTS[key]
+    end
+    return v
+end
+
+-- Saves the look as it is now. An empty name saves over the picked template
+-- (or makes "Template 1", 2, ...); a name that exists is replaced.
+function AfkScreen.SaveTemplate(name)
+    name = (type(name) == "string" and name:match("^%s*(.-)%s*$")) or ""
+    if name == "" then
+        local picked = AfkScreen.Picked()
+        if picked then
+            name = picked.name
+        else
+            local n = #AfkScreen.Templates() + 1
+            while FindTemplate("Template " .. n) do
+                n = n + 1
+            end
+            name = "Template " .. n
+        end
+    end
+    local t = FindTemplate(name)
+    if not t then
+        t = { name = name }
+        table.insert(AfkScreen.Templates(), t)
+    end
+    local p = DB()
+    t.settings = {}
+    for key in pairs(AfkScreen.DEFAULTS) do
+        if not AfkScreen.NOT_IN_TEMPLATE[key] then
+            t.settings[key] = p[key]
+        end
+    end
+    root.db.afkPicked = name
+    return t
+end
+
+-- Makes a template your settings and shows it at once in the preview.
+function AfkScreen.LoadTemplate(t)
+    local p = DB()
+    for key in pairs(AfkScreen.DEFAULTS) do
+        if not AfkScreen.NOT_IN_TEMPLATE[key] then
+            p[key] = TemplateValue(t, key)
+        end
+    end
+    root.db.afkPicked = t.name
+    AfkScreen.RefreshEditor()
+    AfkScreen.ApplyLive()
+end
+
+function AfkScreen.DeleteTemplate(t)
+    local list = AfkScreen.Templates()
+    for i, other in ipairs(list) do
+        if other == t then
+            table.remove(list, i)
+            break
+        end
+    end
+    if root.db.afkPicked == t.name then
+        root.db.afkPicked = nil
+    end
+end
+
+-- True when your settings differ from the picked template.
+function AfkScreen.Changed()
+    local t = AfkScreen.Picked()
+    if not t then
+        return false
+    end
+    local p = DB()
+    for key in pairs(AfkScreen.DEFAULTS) do
+        if not AfkScreen.NOT_IN_TEMPLATE[key] and p[key] ~= TemplateValue(t, key) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Loads the next (step 1) or previous (step -1) template.
+function AfkScreen.StepTemplate(step)
+    local list = AfkScreen.Templates()
+    local n = #list
+    if n == 0 then
+        return
+    end
+    local at = 0
+    local picked = AfkScreen.Picked()
+    for i, t in ipairs(list) do
+        if t == picked then
+            at = i
+        end
+    end
+    if at == 0 then
+        at = step > 0 and 1 or n
+    else
+        at = ((at - 1 + step) % n) + 1
+    end
+    AfkScreen.LoadTemplate(list[at])
+end
+
+-- With "a random template each time" on: picks a saved template for the
+-- bars about to show (never the same one twice in a row when there are
+-- more) without touching your own settings. Never in the preview.
+local lastRandom
+function AfkScreen.PickRandom()
+    override = nil
+    if AfkScreen.previewing or not root.db or not Opt("random") then
+        return
+    end
+    local list = AfkScreen.Templates()
+    local n = #list
+    if n == 0 then
+        return
+    end
+    local i = math.random(n)
+    if n > 1 and list[i] == lastRandom then
+        i = (i % n) + 1
+    end
+    lastRandom = list[i]
+    override = list[i].settings
 end
 
 -- Which animation the model should play t seconds after the card showed.
@@ -920,6 +1085,10 @@ end
 function AfkScreen.ShowCard(reason)
     local ok, err = pcall(function()
         Build()
+        -- The AFK screen picked its template in Start (before the camera).
+        if reason ~= "afk" then
+            AfkScreen.PickRandom()
+        end
         card.reason = reason
         -- Same size as the interface would have.
         local ui = UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
@@ -952,6 +1121,7 @@ end
 function AfkScreen.HideCard()
     local wasPreview = AfkScreen.previewing
     AfkScreen.previewing = false
+    override = nil
     if card then
         if card.editor then
             card.editor:Hide()
@@ -989,6 +1159,7 @@ function AfkScreen.ApplyLive()
     end
     if card.editor and card.editor.ShowAnim then
         card.editor.ShowAnim()
+        card.editor.ShowTemplates()
     end
 end
 
@@ -1026,6 +1197,12 @@ function AfkScreen.StepAnim(step)
 end
 
 local editorRefreshers = {}
+-- Puts the settings back on the preview panel's sliders.
+function AfkScreen.RefreshEditor()
+    for _, refresh in ipairs(editorRefreshers) do
+        refresh()
+    end
+end
 local function BuildEditor()
     if card.editor then
         return card.editor
@@ -1034,7 +1211,7 @@ local function BuildEditor()
     local p = DB()
     local f = CreateFrame("Frame", nil, card, "BackdropTemplate")
     f:SetFrameLevel((card:GetFrameLevel() or 1) + 50)
-    f:SetSize(312, 386)
+    f:SetSize(312, 518)
     f:SetPoint("TOP", card, "TOP", 0, -60)
     if f.SetBackdrop then
         f:SetBackdrop({
@@ -1104,6 +1281,128 @@ local function BuildEditor()
     nextB:SetScript("OnClick", function() AfkScreen.StepAnim(1) end)
     y = y - 70
 
+    -- Templates. No tooltips here: they belong to the hidden interface.
+    local function PanelButton(text, width)
+        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+        b:SetSize(width, 22)
+        b:SetText(text)
+        return b
+    end
+    local tplTitle = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    tplTitle:SetPoint("TOPLEFT", 14, y)
+    tplTitle:SetText("Templates")
+    local tPrev = PanelButton("<", 32)
+    tPrev:SetPoint("TOPLEFT", 14, y - 18)
+    local tNext = PanelButton(">", 32)
+    tNext:SetPoint("TOPRIGHT", -14, y - 18)
+    local tName = f:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    tName:SetPoint("LEFT", tPrev, "RIGHT", 6, 0)
+    tName:SetPoint("RIGHT", tNext, "LEFT", -6, 0)
+    local tCount = f:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+    tCount:SetPoint("TOP", tName, "BOTTOM", 0, -6)
+    tPrev:SetScript("OnClick", function() AfkScreen.StepTemplate(-1) end)
+    tNext:SetScript("OnClick", function() AfkScreen.StepTemplate(1) end)
+    y = y - 62
+
+    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    box:SetSize(178, 22)
+    box:SetPoint("TOPLEFT", 22, y)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(40)
+    local placeholder = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    placeholder:SetPoint("LEFT", 2, 0)
+    local function UpdatePlaceholder()
+        placeholder:SetText(AfkScreen.Picked() and "Name, or empty to update" or "Name for this template")
+        placeholder:SetShown(box:GetText() == "" and not box:HasFocus())
+    end
+    box:HookScript("OnTextChanged", UpdatePlaceholder)
+    box:HookScript("OnEditFocusGained", UpdatePlaceholder)
+    box:HookScript("OnEditFocusLost", UpdatePlaceholder)
+    box:SetScript("OnEscapePressed", box.ClearFocus)
+    local save = PanelButton("Save", 88)
+    save:SetPoint("TOPRIGHT", -14, y)
+    y = y - 30
+
+    local revert = PanelButton("Back to saved", 136)
+    revert:SetPoint("TOPLEFT", 14, y)
+    local delete = PanelButton("Delete", 136)
+    delete:SetPoint("TOPRIGHT", -14, y)
+    y = y - 40
+
+    f.ShowTemplates = function()
+        local list = AfkScreen.Templates()
+        local picked = AfkScreen.Picked()
+        local at
+        for i, t in ipairs(list) do
+            if t == picked then
+                at = i
+            end
+        end
+        if #list == 0 then
+            tName:SetText("None saved yet")
+            tCount:SetText("")
+        elseif picked then
+            tName:SetText(picked.name)
+            tCount:SetText(at .. " of " .. #list .. (AfkScreen.Changed() and ", changed since saved" or ""))
+        else
+            tName:SetText("Not from a template")
+            tCount:SetText(#list .. " saved")
+        end
+        local canStep = #list > 1 or (#list == 1 and not picked)
+        tPrev:SetEnabled(canStep)
+        tNext:SetEnabled(canStep)
+        revert:SetEnabled(picked ~= nil and AfkScreen.Changed())
+        delete:SetEnabled(picked ~= nil)
+        if not picked then
+            delete.confirm = nil
+            delete:SetText("Delete")
+        end
+        UpdatePlaceholder()
+    end
+
+    local function DoSave()
+        AfkScreen.SaveTemplate(box:GetText())
+        box:SetText("")
+        box:ClearFocus()
+        f.ShowTemplates()
+    end
+    save:SetScript("OnClick", DoSave)
+    box:SetScript("OnEnterPressed", DoSave)
+    revert:SetScript("OnClick", function()
+        local picked = AfkScreen.Picked()
+        if picked then
+            AfkScreen.LoadTemplate(picked)
+        end
+    end)
+    delete:SetScript("OnClick", function(self)
+        local picked = AfkScreen.Picked()
+        if not picked then
+            return
+        end
+        if not self.confirm then
+            -- Each "Click again" gets its own token, so an older timer can't
+            -- cancel a newer confirmation.
+            local token = {}
+            self.confirm = token
+            self:SetText("Click again")
+            C_Timer.After(3, function()
+                if self.confirm == token then
+                    self.confirm = nil
+                    self:SetText("Delete")
+                end
+            end)
+            return
+        end
+        self.confirm = nil
+        self:SetText("Delete")
+        AfkScreen.DeleteTemplate(picked)
+        f.ShowTemplates()
+    end)
+    f:HookScript("OnHide", function()
+        box:SetText("")
+        box:ClearFocus()
+    end)
+
     local done = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     done:SetSize(120, 24)
     done:SetPoint("TOP", f, "TOP", 0, y)
@@ -1143,11 +1442,10 @@ function AfkScreen.Preview()
         return
     end
     local f = BuildEditor()
-    for _, refresh in ipairs(editorRefreshers) do
-        refresh()
-    end
+    AfkScreen.RefreshEditor()
     f:Show()
     f.ShowAnim()
+    f.ShowTemplates()
 end
 
 -- Hiding the card (HideCard) ends the preview and refreshes the settings.
@@ -1178,6 +1476,8 @@ function AfkScreen.Start()
     end
     awaySince = GetTime()
     ours = true
+    -- Before photo mode starts, so the template's camera switch counts.
+    AfkScreen.PickRandom()
     root.Photo.Enter("afk")
     -- The same call as the Toggle UI key.
     if CloseMenus then
@@ -1239,6 +1539,12 @@ local function BuildPage()
 
     local p = DB()
     local on = function() return root.ModuleOn("afk") end
+    UI.Check(page, "A random template each time",
+        "Each time the AFK screen comes up (and photo mode's bars, if they are on), it uses one of the templates you saved in Preview and adjust, picked at random. Your own settings below stay as they are.",
+        x, y,
+        function() return p.random end,
+        function(v) p.random = v end, on)
+    y = y - 32
     local function Pick(label, tip, key, options)
         local h = UI.Choice(page, label, tip, x, y, options,
             function() return p[key] end,
