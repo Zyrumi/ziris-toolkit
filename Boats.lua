@@ -274,17 +274,21 @@ function Boats.Lines()
                 text = ("%s: time not known yet"):format(name)
             end
             local to = docks[direction.to]
-            rows[#rows + 1] = { text = text, leaves = leaves, stable = route.stable,
-                period = tonumber(direction.period), from = dock.position, to = to and to.position }
+            rows[#rows + 1] = { text = text, name = name, track = track, leaves = leaves,
+                stable = route.stable, period = tonumber(direction.period),
+                approximate = type(dep) == "table" and dep.approximate,
+                confirmed = type(dep) == "table" and tonumber(dep.confirmedAt) or nil,
+                from = dock.position, to = to and to.position }
         end
     end
     -- DockWatch can also learn a second route for a built-in one (someone
     -- got off further along the shore), sometimes with half the real loop
     -- time, so every other departure it shows is a boat that isn't there.
     -- Same dock, same continent, and its departures land on the built-in
-    -- boat's: the same boat, and only the built-in route is shown.
+    -- boat's: the same boat, and only the built-in route is shown. If the
+    -- copy was seen more recently, that sighting times the built-in route,
+    -- counted in the built-in loop time (the copy's own loop can be wrong).
     for _, row in ipairs(rows) do
-        local duplicate = false
         if not row.stable and row.leaves then
             for _, other in ipairs(rows) do
                 if other.stable and other.leaves
@@ -296,12 +300,28 @@ function Boats.Lines()
                         gap = math.min(gap, row.period - gap)
                     end
                     if gap <= SAME_BOAT then
-                        duplicate = true
+                        row.duplicate = true
+                        if other.approximate and other.period and row.confirmed
+                            and row.confirmed > (other.confirmed or 0)
+                            and row.confirmed > ((other.seen and other.seen.confirmed) or 0) then
+                            other.seen = row
+                        end
                     end
                 end
             end
         end
-        if not duplicate and #out < MAX_LINES then
+    end
+    local now = Ask(api, "Now")
+    for _, row in ipairs(rows) do
+        local seen = row.seen
+        if seen and type(now) == "number" then
+            local nextAt = seen.confirmed + math.ceil((now - seen.confirmed) / row.period) * row.period
+            if nextAt < now then
+                nextAt = nextAt + row.period
+            end
+            row.text = ("%s leaves in %s%s"):format(row.name, When(nextAt - now, seen.approximate), row.track)
+        end
+        if not row.duplicate and #out < MAX_LINES then
             out[#out + 1] = row.text
         end
     end
